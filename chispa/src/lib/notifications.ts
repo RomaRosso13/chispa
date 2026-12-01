@@ -1,9 +1,9 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import { getDailyByIndex, dayIndex } from "@/lib/daily";
-import { getPool } from "@/lib/pool";
+import { dayIndex } from "@/lib/daily";
+import { dailyFor } from "@/lib/pool";
+import { streakReminderContent } from "@/lib/streak";
 import { useApp } from "@/store/app";
-import { images } from "@/data/images";
 
 const CHANNEL = "daily";
 const HORIZON_DAYS = 30;
@@ -56,7 +56,15 @@ export async function requestPermission() {
   return status === "granted";
 }
 
-export async function syncNotifications() {
+// Las sincronizaciones se encadenan para que dos llamadas seguidas no se mezclen
+let queue: Promise<void> = Promise.resolve();
+
+export function syncNotifications() {
+  queue = queue.then(doSync).catch((e) => console.warn("No se pudieron programar las notificaciones:", e));
+  return queue;
+}
+
+async function doSync() {
   if (!supported) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
 
@@ -64,7 +72,6 @@ export async function syncNotifications() {
   if (!s.notifEnabled || !(await hasPermission())) return;
   await ensureChannel();
 
-  const pool = getPool(s.categories);
   const now = new Date();
 
   for (let i = 0; i < HORIZON_DAYS; i++) {
@@ -72,11 +79,32 @@ export async function syncNotifications() {
     if (when <= now) continue;
     if (!s.days.includes((when.getDay() + 6) % 7)) continue; // 0 = lunes
 
-    const { quote } = getDailyByIndex(pool, images, dayIndex(when));
+    const day = dayIndex(when);
+    const { quote, occasion } = dailyFor(day, s);
     await Notifications.scheduleNotificationAsync({
-      identifier: `daily-${dayIndex(when)}`,
-      content: { title: "Tu frase de hoy", body: quote.text, data: { day: dayIndex(when) } },
+      identifier: `daily-${day}`,
+      content: { title: occasion?.greeting ?? "Tu frase de hoy", body: quote.text, data: { day } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: channelId() },
     });
   }
+
+  await scheduleStreakReminder(now);
+}
+
+// Un solo aviso: hoy si aún no se abrió la app, o mañana si ya se abrió.
+// Al abrir la app se vuelve a calcular, así que nunca llega si ese día ya entraste.
+async function scheduleStreakReminder(now: Date) {
+  const s = useApp.getState();
+  if (!s.streakReminder || s.lastVisit == null) return;
+  const today = dayIndex(now);
+  const offset = s.lastVisit === today ? 1 : 0;
+  const content = streakReminderContent(s, today + offset);
+  if (!content) return;
+  const when = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, s.reminderHour, s.reminderMinute, 0);
+  if (when <= now) return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: "streak-reminder",
+    content: { ...content, data: { type: "streak" } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: channelId() },
+  });
 }

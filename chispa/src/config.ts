@@ -1,7 +1,9 @@
 // Datos públicos de la app. Las filas de Ajustes que dependen de un valor vacío no se muestran.
 
-// TODO: URL pública de la política de privacidad (obligatoria para Play Store)
-export const PRIVACY_URL = "";
+export const DEVELOPER_NAME = "RomaDev";
 
-// TODO: correo donde quieres recibir comentarios de los usuarios
-export const FEEDBACK_EMAIL = "";
+// Política de privacidad publicada con GitHub Pages (carpeta /docs del repositorio)
+export const PRIVACY_URL = "https://romarosso13.github.io/chispa/privacidad.html";
+
+// Correo público de contacto (comentarios de usuarios y ficha de Google Play)
+export const FEEDBACK_EMAIL = "mrosie.rose13@gmail.com";

@@ -1,31 +1,32 @@
-import { useMemo, useRef, useState } from "react";
-import { View, Text, Pressable, Alert } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, Pressable, FlatList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import Animated, { FadeIn } from "react-native-reanimated";
-import { captureRef } from "react-native-view-shot";
-import * as Sharing from "expo-sharing";
 import QuoteCard, { quoteA11yLabel } from "@/components/QuoteCard";
 import AnimatedHeart from "@/components/AnimatedHeart";
 import ShareSheet, { type ShareAction } from "@/components/ShareSheet";
 import { images } from "@/data/images";
-import { dateFromIndex, getDailyByIndex, getExtraByIndex } from "@/lib/daily";
+import { dateFromIndex, getExtraByIndex } from "@/lib/daily";
 import { haptic } from "@/lib/haptics";
-import { usePool } from "@/lib/pool";
+import { useDaily } from "@/lib/pool";
 import { copyQuote, shareQuoteText } from "@/lib/share";
 import { showToast } from "@/lib/toast";
-import { daysLabel, extrasPerDay } from "@/lib/streak";
+import { REWARDS, daysLabel, extrasPerDay } from "@/lib/streak";
+import { useShareImage } from "@/lib/useShareImage";
 import { useToday } from "@/lib/useToday";
-import { useApp } from "@/store/app";
+import { AD_REWARDS_PER_DAY, useApp } from "@/store/app";
+import { useRewarded } from "@/ads/useRewarded";
 import { APP_NAME, makeStyles, useColors } from "@/theme";
 
 const MAX_PAST_DAYS = 30;
 
+type Page = { kind: "quote"; k: number } | { kind: "more" };
+
 export default function Today() {
   const styles = useStyles();
   const colors = useColors();
-  const pool = usePool();
+  const { dailyFor, poolFor } = useDaily();
   const today = useToday();
 
   // ?day=N llega al tocar una notificación de un día anterior
@@ -40,21 +41,66 @@ export default function Today() {
   const extraCount = useApp((s) => s.extraCount);
   const unlockExtra = useApp((s) => s.unlockExtra);
   const extras = isToday && extraDay === today ? extraCount : 0;
-  const [viewing, setViewing] = useState({ day: today, k: 0 });
-  const k = viewing.day === day ? Math.min(viewing.k, extras) : 0;
   const bestStreak = useApp((s) => s.bestStreak);
-  const remaining = extrasPerDay(bestStreak) - extras;
+  // Frases extra ganadas hoy viendo un anuncio
+  const adExtraDay = useApp((s) => s.adExtraDay);
+  const adExtraCount = useApp((s) => s.adExtraCount);
+  const grantAdExtra = useApp((s) => s.grantAdExtra);
+  const adExtrasToday = adExtraDay === today ? adExtraCount : 0;
+  const remaining = extrasPerDay(bestStreak) + adExtrasToday - extras;
 
-  const { quote, image, imageIndex } = useMemo(
-    () => (k === 0 ? getDailyByIndex(pool, images, day) : getExtraByIndex(pool, images, day, k)),
-    [pool, day, k]
+  // Carrusel: frase del día, extras desbloqueadas y (hoy) una tarjeta para pedir otra
+  const pages: Page[] = useMemo(
+    () => [
+      ...Array.from({ length: extras + 1 }, (_, k) => ({ kind: "quote" as const, k })),
+      ...(isToday ? [{ kind: "more" as const }] : []),
+    ],
+    [extras, isToday]
   );
+  const quoteFor = useMemo(
+    () => (k: number) =>
+      k === 0 ? dailyFor(day) : { ...getExtraByIndex(poolFor(day), images, day, k), occasion: undefined },
+    [dailyFor, poolFor, day]
+  );
+
+  const [pos, setPos] = useState({ day: today, index: 0 });
+  const index = pos.day === day ? Math.min(pos.index, pages.length - 1) : 0;
+  const page = pages[index];
+  const k = page.kind === "quote" ? page.k : extras; // en la tarjeta "otra frase" se usa la última vista
+  const { quote, imageIndex, occasion } = useMemo(() => quoteFor(k), [quoteFor, k]);
+  const onMore = page.kind === "more";
+
+  const listRef = useRef<FlatList<Page>>(null);
+  const [width, setWidth] = useState(0);
+  const goTo = (i: number) => {
+    setPos({ day, index: i });
+    listRef.current?.scrollToIndex({ index: i, animated: true });
+  };
+
+  // Cada frase que ves se suma a tu colección de Explorar
+  const collect = useApp((s) => s.collect);
+  useEffect(() => {
+    if (!onMore) collect(quote.id);
+  }, [quote.id, onMore, collect]);
 
   const anotherQuote = () => {
     if (remaining <= 0) return showToast("Ya viste todas las de hoy. Vuelve mañana por más");
     haptic.light();
-    setViewing({ day, k: unlockExtra(today) });
+    const next = unlockExtra(today);
+    // La nueva frase ocupa el lugar de la tarjeta "otra frase"; si estabas en otra página, te lleva ahí
+    if (onMore) setPos({ day, index: next });
+    else setTimeout(() => goTo(next), 50);
   };
+
+  const nextExtraReward = REWARDS.find((r) => r.extraQuote && r.day > bestStreak);
+
+  // Al terminarse las extras: ver un anuncio para desbloquear otra (máximo AD_REWARDS_PER_DAY al día)
+  const canEarnWithAd = isToday && remaining <= 0 && adExtrasToday < AD_REWARDS_PER_DAY;
+  const rewarded = useRewarded(canEarnWithAd, () => {
+    if (!grantAdExtra(today)) return;
+    haptic.success();
+    setPos({ day, index: unlockExtra(today) });
+  });
 
   const streak = useApp((s) => s.streak);
 
@@ -69,27 +115,8 @@ export default function Today() {
   const toggle = useApp((s) => s.toggleFavorite);
   const saved = useApp((s) => s.favorites.some((f) => f.id === quote.id));
 
-  const shotRef = useRef<React.ComponentRef<typeof View>>(null);
-  const [capturing, setCapturing] = useState(false);
+  const { ref: shotRef, capturing, share: shareImage } = useShareImage();
   const [sheetOpen, setSheetOpen] = useState(false);
-
-  const shareImage = async () => {
-    if (capturing) return;
-    try {
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert("No disponible", "Compartir no está disponible en este dispositivo.");
-        return;
-      }
-      setCapturing(true);
-      await new Promise((r) => setTimeout(r, 150)); // deja que se pinte la versión plana
-      const uri = await captureRef(shotRef, { format: "png", quality: 1 });
-      await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Compartir frase" });
-    } catch (e) {
-      Alert.alert("No se pudo compartir", String(e));
-    } finally {
-      setCapturing(false);
-    }
-  };
 
   const onShareAction = (action: ShareAction) => {
     setSheetOpen(false);
@@ -128,6 +155,15 @@ export default function Today() {
         </Text>
       </View>
 
+      {occasion && k === 0 && !onMore && (
+        <View style={styles.occasion} accessible accessibilityLabel={`Hoy: ${occasion.name}`}>
+          <Ionicons name="gift-outline" size={16} color={colors.accent} />
+          <Text style={styles.occasionText} maxFontSizeMultiplier={1.4}>
+            {occasion.greeting}
+          </Text>
+        </View>
+      )}
+
       {!isToday && (
         <Pressable
           accessibilityRole="button"
@@ -139,35 +175,120 @@ export default function Today() {
         </Pressable>
       )}
 
-      <View style={styles.cardWrap}>
-        <Animated.View key={`${day}-${quote.id}`} entering={FadeIn.duration(400)} style={{ flex: 1 }}>
-          <Pressable
-            style={{ flex: 1 }}
-            onLongPress={() => copyQuote(quote)}
-            accessibilityLabel={quoteA11yLabel(quote)}
-            accessibilityHint="Mantén presionado para copiar la frase"
-          >
-            <View ref={shotRef} collapsable={false} style={{ flex: 1 }}>
-              <QuoteCard quote={quote} image={image} flat={capturing} watermark={capturing ? APP_NAME : undefined} />
-            </View>
-          </Pressable>
-        </Animated.View>
+      <View style={styles.cardWrap} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 && (
+          <FlatList
+            ref={listRef}
+            key={day} // al cambiar de día vuelve a la frase del día
+            data={pages}
+            keyExtractor={(p) => (p.kind === "quote" ? `q${p.k}` : "more")}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            onMomentumScrollEnd={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / width);
+              if (i !== index) haptic.select();
+              setPos({ day, index: i });
+            }}
+            extraData={`${index}-${capturing}-${remaining}-${rewarded.loaded}-${rewarded.supported}`}
+            renderItem={({ item, index: i }) => {
+              if (item.kind === "more") {
+                return (
+                  <View style={{ width, paddingHorizontal: 4 }}>
+                    <View style={styles.more}>
+                      <View style={styles.moreIcon}>
+                        <Ionicons name={remaining > 0 ? "sparkles" : "moon"} size={30} color={colors.accent} />
+                      </View>
+                      <Text style={styles.moreTitle}>{remaining > 0 ? "¿Quieres otra frase?" : "Por hoy es todo"}</Text>
+                      <Text style={styles.moreText}>
+                        {remaining > 0
+                          ? remaining === 1
+                            ? "Te queda 1 frase extra hoy."
+                            : `Te quedan ${remaining} frases extra hoy.`
+                          : "Vuelve mañana por tu nueva frase."}
+                      </Text>
+                      {remaining <= 0 && nextExtraReward && (
+                        <Text style={styles.moreText}>
+                          Llega a {daysLabel(nextExtraReward.day)} de racha y gana 1 frase extra más cada día.
+                        </Text>
+                      )}
+                      {remaining <= 0 && canEarnWithAd && rewarded.supported ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Ver un anuncio para desbloquear otra frase"
+                          disabled={!rewarded.loaded}
+                          onPress={rewarded.show}
+                          style={({ pressed }) => [styles.moreBtn, pressed && styles.pressed, !rewarded.loaded && styles.disabled]}
+                        >
+                          <Ionicons name="play-circle-outline" size={18} color={colors.onAccent} />
+                          <Text style={styles.moreBtnText}>{rewarded.loaded ? "Ver un anuncio y desbloquear otra" : "Cargando anuncio…"}</Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={remaining > 0 ? anotherQuote : () => router.navigate("/streak")}
+                        style={({ pressed }) => [
+                          remaining <= 0 && canEarnWithAd && rewarded.supported ? styles.moreLink : styles.moreBtn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {remaining <= 0 && canEarnWithAd && rewarded.supported ? (
+                          <Text style={styles.moreLinkText}>Ver mi racha</Text>
+                        ) : (
+                          <>
+                            <Ionicons name={remaining > 0 ? "refresh" : "flame"} size={18} color={colors.onAccent} />
+                            <Text style={styles.moreBtnText}>{remaining > 0 ? "Descubrir otra frase" : "Ver mi racha"}</Text>
+                          </>
+                        )}
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              }
+              const q = quoteFor(item.k);
+              // Solo la tarjeta visible se captura al compartir como imagen
+              const active = i === index;
+              return (
+                <Pressable
+                  style={{ width, paddingHorizontal: 4 }}
+                  onLongPress={() => copyQuote(q.quote)}
+                  accessibilityLabel={quoteA11yLabel(q.quote)}
+                  accessibilityHint={isToday ? "Desliza para ver otra frase. Mantén presionado para copiar" : "Mantén presionado para copiar la frase"}
+                >
+                  <View ref={active ? shotRef : undefined} collapsable={false} style={{ flex: 1 }}>
+                    <QuoteCard
+                      quote={q.quote}
+                      image={q.image}
+                      flat={active && capturing}
+                      watermark={active && capturing ? APP_NAME : undefined}
+                    />
+                  </View>
+                </Pressable>
+              );
+            }}
+          />
+        )}
       </View>
 
       {isToday && (
         <View style={styles.extraRow}>
           <View style={styles.dots}>
-            {extras > 0 && Array.from({ length: extras + 1 }, (_, i) => (
+            {pages.map((p, i) => (
               <Pressable
                 key={i}
                 accessibilityRole="button"
-                accessibilityLabel={i === 0 ? "Frase del día" : `Frase extra ${i}`}
-                accessibilityState={{ selected: i === k }}
-                onPress={() => setViewing({ day, k: i })}
+                accessibilityLabel={p.kind === "more" ? "Pedir otra frase" : p.k === 0 ? "Frase del día" : `Frase extra ${p.k}`}
+                accessibilityState={{ selected: i === index }}
+                onPress={() => goTo(i)}
                 hitSlop={10}
                 style={styles.dotHit}
               >
-                <View style={[styles.dot, i === k && styles.dotActive]} />
+                {p.kind === "more" ? (
+                  <Ionicons name="add" size={14} color={i === index ? colors.accent : colors.border} />
+                ) : (
+                  <View style={[styles.dot, i === index && styles.dotActive]} />
+                )}
               </Pressable>
             ))}
           </View>
@@ -189,11 +310,12 @@ export default function Today() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={saved ? "Quitar de favoritos" : "Guardar en favoritos"}
+          disabled={onMore}
           onPress={() => {
             haptic.light();
             toggle(quote.id, imageIndex);
           }}
-          style={({ pressed }) => [styles.btn, styles.btnOutline, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.btn, styles.btnOutline, pressed && styles.pressed, onMore && styles.disabled]}
         >
           <AnimatedHeart id={quote.id} saved={saved} size={22} idleColor={colors.text} />
           <Text style={[styles.btnText, { color: colors.text }]} maxFontSizeMultiplier={1.4}>
@@ -204,11 +326,12 @@ export default function Today() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Compartir frase"
+          disabled={onMore}
           onPress={() => {
             haptic.light();
             setSheetOpen(true);
           }}
-          style={({ pressed }) => [styles.btn, styles.btnFilled, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.btn, styles.btnFilled, pressed && styles.pressed, onMore && styles.disabled]}
         >
           <Ionicons name="share-social-outline" size={22} color={colors.onAccent} />
           <Text style={[styles.btnText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.4}>
@@ -253,6 +376,8 @@ const useStyles = makeStyles((colors) => ({
   anotherText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.accent },
   brand: { fontFamily: "Fraunces_600SemiBold", fontSize: 24, color: colors.text },
   date: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.muted },
+  occasion: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 24, marginBottom: 10 },
+  occasionText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.accent },
   backToday: {
     flexDirection: "row",
     alignItems: "center",
@@ -263,7 +388,36 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: 8,
   },
   backTodayText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.accent },
-  cardWrap: { flex: 1, marginHorizontal: 16 },
+  cardWrap: { flex: 1, marginHorizontal: 12 },
+  more: {
+    flex: 1,
+    borderRadius: 28,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+    gap: 14,
+  },
+  moreIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.divider, alignItems: "center", justifyContent: "center" },
+  moreTitle: { fontFamily: "Fraunces_600SemiBold", fontSize: 26, lineHeight: 32, color: colors.text, textAlign: "center" },
+  moreText: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: "center" },
+  moreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    backgroundColor: colors.accent,
+    marginTop: 6,
+  },
+  moreLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
+  moreLinkText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.accent },
+  moreBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onAccent },
+  disabled: { opacity: 0.4 },
   actions: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   btn: {
     flex: 1,

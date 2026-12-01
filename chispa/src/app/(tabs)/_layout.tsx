@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import type { ColorValue } from "react-native";
 import { Tabs } from "expo-router";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { useNotificationOpen } from "@/lib/useNotificationOpen";
 import { useStreak } from "@/lib/useStreak";
 import RewardModal from "@/components/streak/RewardModal";
+import { initAds } from "@/ads/ads";
 import { useColors } from "@/theme";
 
 function icon(name: React.ComponentProps<typeof Feather>["name"]) {
@@ -20,6 +22,10 @@ function StreakIcon({ color, focused }: { color: ColorValue; focused: boolean })
 export default function TabsLayout() {
   useNotificationOpen();
   useStreak();
+  // Anuncios: se pide el consentimiento después del onboarding, no al abrir la app por primera vez
+  useEffect(() => {
+    initAds();
+  }, []);
   const colors = useColors();
 
   return (

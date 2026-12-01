@@ -1,0 +1,5 @@
+# app-ads.txt de Chispa (RomaDev)
+# TODO AdMob: reemplaza pub-0000000000000000 por tu ID de editor (AdMob → Configuración → Información de la cuenta).
+# IMPORTANTE: Google lo busca en la RAÍZ del sitio web de desarrollador que pongas en Play Console
+# (p. ej. https://romarosso13.github.io/app-ads.txt). Ver play-store/PUBLICAR.md.
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

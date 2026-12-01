@@ -1,25 +1,29 @@
 import { useState } from "react";
 import { View, Text, Pressable, Platform } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import QuoteCard from "@/components/QuoteCard";
 import Chip from "@/components/Chip";
-import quotesData from "@/data/quotes.json";
-import type { Quote } from "@/data/types";
+import StreakFlame from "@/components/streak/StreakFlame";
+import { QUOTES } from "@/data/quotes";
 import { requestPermission } from "@/lib/notifications";
 import { useApp } from "@/store/app";
 import { images } from "@/data/images";
-import { makeStyles } from "@/theme";
+import { REWARDS } from "@/lib/streak";
+import { makeStyles, useColors } from "@/theme";
 
-const sample = (quotesData as Quote[])[0];
+const sample = QUOTES[0];
 const PRESETS = [7, 8, 9];
+const STEPS = 3;
+const PREVIEW_REWARDS = REWARDS.filter((r) => [3, 7, 30].includes(r.day));
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function Dots({ step }: { step: number }) {
   const styles = useStyles();
   return (
-    <View style={styles.dots}>
-      {[0, 1].map((i) => (
+    <View style={styles.dots} accessible accessibilityLabel={`Paso ${step + 1} de ${STEPS}`}>
+      {Array.from({ length: STEPS }, (_, i) => (
         <View key={i} style={[styles.dot, i === step && styles.dotActive]} />
       ))}
     </View>
@@ -28,6 +32,7 @@ function Dots({ step }: { step: number }) {
 
 export default function Onboarding() {
   const styles = useStyles();
+  const colors = useColors();
   const [step, setStep] = useState(0);
   const [showPicker, setShowPicker] = useState(false);
   const hour = useApp((s) => s.hour);
@@ -57,6 +62,35 @@ export default function Onboarding() {
           <View style={styles.footer}>
             <Dots step={0} />
             <Pressable accessibilityRole="button" onPress={() => setStep(1)} style={[styles.btn, styles.btnFilled]}>
+              <Text style={styles.btnFilledText}>Continuar</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : step === 1 ? (
+        <View style={styles.body}>
+          <View style={styles.flame}>
+            <StreakFlame streak={7} />
+          </View>
+          <View>
+            <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.3}>Enciende tu racha</Text>
+            <Text style={styles.text}>
+              Cada día que abres Chispa tu flama crece. Mantén la racha y gana premios en el camino.
+            </Text>
+          </View>
+          <View style={styles.rewards}>
+            {PREVIEW_REWARDS.map((r) => (
+              <View key={r.day} style={styles.reward} accessible accessibilityLabel={`${r.day} días: ${r.title}`}>
+                <View style={styles.rewardIcon}>
+                  <Ionicons name={r.icon} size={22} color={colors.onAccent} />
+                </View>
+                <Text style={styles.rewardDay} maxFontSizeMultiplier={1.3}>{r.day} días</Text>
+                <Text style={styles.rewardTitle} numberOfLines={2} maxFontSizeMultiplier={1.3}>{r.title}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.footer}>
+            <Dots step={1} />
+            <Pressable accessibilityRole="button" onPress={() => setStep(2)} style={[styles.btn, styles.btnFilled]}>
               <Text style={styles.btnFilledText}>Continuar</Text>
             </Pressable>
           </View>
@@ -102,10 +136,10 @@ export default function Onboarding() {
             />
           )}
 
-          <Text style={styles.hint}>Android te pedirá permiso para enviar notificaciones.</Text>
+          <Text style={styles.hint}>También te avisaremos si tu racha está por apagarse. Android te pedirá permiso para enviar notificaciones.</Text>
 
           <View style={styles.footer}>
-            <Dots step={1} />
+            <Dots step={2} />
             <Pressable accessibilityRole="button" onPress={() => finish(true)} style={[styles.btn, styles.btnFilled]}>
               <Text style={styles.btnFilledText}>Activar notificaciones</Text>
             </Pressable>
@@ -137,4 +171,10 @@ const useStyles = makeStyles((colors) => ({
   btnFilled: { backgroundColor: colors.accent },
   btnFilledText: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.onAccent },
   skip: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.muted },
+  flame: { alignItems: "center", justifyContent: "center", minHeight: 200 },
+  rewards: { flexDirection: "row", gap: 10 },
+  reward: { flex: 1, alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 8 },
+  rewardIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
+  rewardDay: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.accent },
+  rewardTitle: { fontFamily: "Inter_500Medium", fontSize: 13, color: colors.text, textAlign: "center" },
 }));

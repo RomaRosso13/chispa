@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { FlatList } from "react-native";
 import Screen from "@/components/Screen";
+import AdBanner from "@/ads/AdBanner";
 import QuoteRow from "@/components/QuoteRow";
-import { images } from "@/data/images";
 import { useApp } from "@/store/app";
-import { usePool } from "@/lib/pool";
-import { dateFromIndex, getDailyByIndex } from "@/lib/daily";
+import { useDaily } from "@/lib/pool";
+import { dateFromIndex } from "@/lib/daily";
 import { useToday } from "@/lib/useToday";
 
 const MAX_DAYS = 30;
@@ -14,14 +14,14 @@ export default function History() {
   const firstDay = useApp((s) => s.firstDay);
   const favorites = useApp((s) => s.favorites);
   const toggle = useApp((s) => s.toggleFavorite);
-  const pool = usePool();
+  const { dailyFor } = useDaily();
   const today = useToday();
 
   const items = useMemo(() => {
     const count = firstDay == null ? 1 : Math.max(1, Math.min(today - firstDay + 1, MAX_DAYS));
     return Array.from({ length: count }, (_, i) => {
       const d = today - i;
-      const { quote, image, imageIndex } = getDailyByIndex(pool, images, d);
+      const { quote, image, imageIndex } = dailyFor(d);
       const date = dateFromIndex(d).toLocaleDateString("es-MX", {
         timeZone: "UTC",
         weekday: "long",
@@ -31,7 +31,7 @@ export default function History() {
       const label = d === today ? `Hoy · ${date}` : date.charAt(0).toUpperCase() + date.slice(1);
       return { d, quote, image, imageIndex, label };
     });
-  }, [firstDay, pool, today]);
+  }, [firstDay, dailyFor, today]);
 
   const savedIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
 
@@ -51,6 +51,7 @@ export default function History() {
           />
         )}
       />
+      <AdBanner />
     </Screen>
   );
 }

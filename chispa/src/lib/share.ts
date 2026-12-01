@@ -5,8 +5,9 @@ import { haptic } from "@/lib/haptics";
 import { showToast } from "@/lib/toast";
 import { APP_NAME } from "@/theme";
 
+// Comillas según la RAE: « » por fuera; las frases usan “ ” cuando citan algo por dentro
 export function formatQuote(q: Quote) {
-  return `“${q.text}”${q.author ? ` — ${q.author}` : ""}`;
+  return `«${q.text}»${q.author ? ` — ${q.author}` : ""}`;
 }
 
 export async function shareQuoteText(q: Quote) {

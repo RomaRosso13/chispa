@@ -1,15 +1,14 @@
 import { useMemo } from "react";
 import { FlatList, Text } from "react-native";
 import Screen from "@/components/Screen";
+import AdBanner from "@/ads/AdBanner";
 import QuoteRow from "@/components/QuoteRow";
-import { categoryLabels } from "@/components/QuoteCard";
-import quotesData from "@/data/quotes.json";
+import { quoteLabel } from "@/components/QuoteCard";
+import { quoteById } from "@/data/quotes";
 import { images } from "@/data/images";
-import type { Quote } from "@/data/types";
 import { useApp } from "@/store/app";
 import { useColors } from "@/theme";
 
-const quotesById = new Map((quotesData as Quote[]).map((q) => [q.id, q]));
 
 export default function Favorites() {
   const favorites = useApp((s) => s.favorites);
@@ -19,7 +18,7 @@ export default function Favorites() {
   const items = useMemo(
     () =>
       favorites.flatMap((fav) => {
-        const quote = quotesById.get(fav.id);
+        const quote = quoteById(fav.id);
         return quote ? [{ fav, quote }] : [];
       }),
     [favorites]
@@ -40,12 +39,13 @@ export default function Favorites() {
           <QuoteRow
             quote={item.quote}
             image={images[item.fav.img] ?? images[0]}
-            label={categoryLabels[item.quote.category]}
+            label={quoteLabel(item.quote)}
             saved
             onToggle={() => toggle(item.fav.id, item.fav.img)}
           />
         )}
       />
+      <AdBanner />
     </Screen>
   );
 }

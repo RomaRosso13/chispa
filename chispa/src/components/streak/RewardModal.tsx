@@ -13,7 +13,7 @@ import Animated, {
   Easing,
 } from "react-native-reanimated";
 import { haptic } from "@/lib/haptics";
-import { rewardFor } from "@/lib/streak";
+import { rewardFor, rewardPerks } from "@/lib/streak";
 import { useApp } from "@/store/app";
 import { makeStyles, useColors } from "@/theme";
 
@@ -72,6 +72,14 @@ export default function RewardModal() {
           </Text>
           <Text style={styles.day}>{reward.day} días seguidos</Text>
           <Text style={styles.desc}>{reward.desc}</Text>
+          <View style={styles.perks}>
+            {rewardPerks(reward).map((perk) => (
+              <View key={perk} style={styles.perk}>
+                <Ionicons name="gift-outline" size={16} color={colors.accent} />
+                <Text style={styles.perkText}>{perk}</Text>
+              </View>
+            ))}
+          </View>
 
           <Pressable accessibilityRole="button" onPress={clear} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]}>
             <Text style={styles.btnText}>¡Genial!</Text>
@@ -94,6 +102,9 @@ const useStyles = makeStyles((colors) => ({
   title: { fontFamily: "Fraunces_600SemiBold", fontSize: 28, color: colors.text, textAlign: "center", marginTop: 6 },
   day: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.muted, marginTop: 4 },
   desc: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 23, color: colors.text, textAlign: "center", marginTop: 12 },
+  perks: { alignSelf: "stretch", gap: 8, marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: colors.divider },
+  perk: { flexDirection: "row", alignItems: "center", gap: 8 },
+  perkText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.text, flexShrink: 1 },
   btn: { alignSelf: "stretch", minHeight: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", marginTop: 20 },
   btnText: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.onAccent },
 }));

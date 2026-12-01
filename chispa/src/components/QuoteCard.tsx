@@ -1,5 +1,6 @@
 import { View, Text, ImageBackground, StyleSheet, type ImageSourcePropType } from "react-native";
 import type { Quote } from "@/data/types";
+import { occasionLabel } from "@/lib/occasions";
 
 export const categoryLabels: Record<Quote["category"], string> = {
   disciplina: "Disciplina",
@@ -16,8 +17,13 @@ type Props = {
   watermark?: string; // texto de marca al pie
 };
 
+// Etiqueta de la tarjeta: la festividad si es una frase especial, si no la categoría
+export function quoteLabel(quote: Quote) {
+  return occasionLabel(quote) ?? categoryLabels[quote.category];
+}
+
 export function quoteA11yLabel(quote: Quote) {
-  return `${categoryLabels[quote.category]}. ${quote.text}${quote.author ? `. ${quote.author}` : ""}`;
+  return `${quoteLabel(quote)}. ${quote.text}${quote.author ? `. ${quote.author}` : ""}`;
 }
 
 // Frases largas usan letra más chica para que nunca se corten
@@ -27,7 +33,7 @@ function quoteFont(length: number) {
 }
 
 export default function QuoteCard({ quote, image, flat, watermark }: Props) {
-  const category = categoryLabels[quote.category];
+  const category = quoteLabel(quote);
 
   return (
     <ImageBackground

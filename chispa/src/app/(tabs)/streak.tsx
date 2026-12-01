@@ -7,7 +7,7 @@ import StreakFlame from "@/components/streak/StreakFlame";
 import ProgressBar from "@/components/streak/ProgressBar";
 import StreakCalendar from "@/components/streak/StreakCalendar";
 import StreakPath from "@/components/streak/StreakPath";
-import { REWARDS, daysLabel, extrasPerDay, levelFor, nextReward } from "@/lib/streak";
+import { REWARDS, daysLabel, extrasPerDay, levelFor, nextReward, rewardPerks } from "@/lib/streak";
 import { useToday } from "@/lib/useToday";
 import { useApp } from "@/store/app";
 import { makeStyles, useColors } from "@/theme";
@@ -91,7 +91,8 @@ export default function Streak() {
             </View>
             <ProgressBar value={goalProgress} />
             <Text style={styles.help}>
-              {goal.day - streak === 1 ? "¡Mañana lo consigues!" : `Faltan ${daysLabel(goal.day - streak)}.`} {goal.desc}
+              {goal.day - streak === 1 ? "¡Mañana lo consigues!" : `Faltan ${daysLabel(goal.day - streak)}.`} Ganas:{" "}
+              {rewardPerks(goal).join(" y ").replace(/\+/g, "")}.
             </Text>
           </Animated.View>
         )}

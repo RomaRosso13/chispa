@@ -11,7 +11,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { REWARDS, daysLabel, type Reward } from "@/lib/streak";
+import { REWARDS, daysLabel, rewardPerks, type Reward } from "@/lib/streak";
 import { showToast } from "@/lib/toast";
 import { makeStyles, useColors } from "@/theme";
 
@@ -20,8 +20,11 @@ const SPACING = 128; // distancia vertical entre paradas
 const TOP = 48; // espacio para el marcador "Estás aquí" sobre la primera parada
 const DOT_GAP = 16;
 
-type Stop = Pick<Reward, "day" | "title" | "icon" | "desc">;
-const STOPS: Stop[] = [{ day: 1, title: "Inicio", icon: "footsteps", desc: "Aquí empieza tu camino." }, ...REWARDS];
+type Stop = Pick<Reward, "day" | "title" | "icon" | "desc"> & { perks: string[] };
+const STOPS: Stop[] = [
+  { day: 1, title: "Inicio", icon: "footsteps", desc: "Aquí empieza tu camino.", perks: [] },
+  ...REWARDS.map((r) => ({ ...r, perks: rewardPerks(r) })),
+];
 
 type Props = { streak: number; bestStreak: number };
 
@@ -87,8 +90,15 @@ export default function StreakPath({ streak, bestStreak }: Props) {
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${s.title}. ${status}. ${s.desc}`}
-                  onPress={() => showToast(earned ? `${s.title}: ${s.desc}` : `Llega a ${daysLabel(s.day)} seguidos para ganar “${s.title}”`, 3000)}
+                  accessibilityLabel={`${s.title}. ${status}. ${s.desc} ${s.perks.join(". ")}`}
+                  onPress={() =>
+                    showToast(
+                      earned
+                        ? `${s.title}: ${s.desc}`
+                        : `Llega a ${daysLabel(s.day)} seguidos para ganar “${s.title}”${s.perks.length ? ` (${s.perks.join(", ")})` : ""}`,
+                      3500
+                    )
+                  }
                   style={[styles.node, earned ? styles.nodeEarned : styles.nodeLocked, reached && styles.nodeLit]}
                 >
                   <Ionicons name={earned ? s.icon : "lock-closed"} size={earned ? 28 : 22} color={earned ? colors.onAccent : colors.muted} />

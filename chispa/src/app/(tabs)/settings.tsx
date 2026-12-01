@@ -9,6 +9,7 @@ import Screen from "@/components/Screen";
 import Chip from "@/components/Chip";
 import { categoryLabels } from "@/components/QuoteCard";
 import { FEEDBACK_EMAIL, PRIVACY_URL } from "@/config";
+import { openAdPrivacyOptions, useAds } from "@/ads/ads";
 import { hasPermission, notificationsSupported, requestPermission } from "@/lib/notifications";
 import { showToast } from "@/lib/toast";
 import { useApp, type Category } from "@/store/app";
@@ -91,7 +92,7 @@ function LinkRow({ icon, label, onPress, divider }: { icon: React.ComponentProps
 export default function Settings() {
   const styles = useStyles();
   const colors = useColors();
-  const { notifEnabled, hour, minute, days, categories, setSettings } = useApp(
+  const { notifEnabled, hour, minute, days, categories, setSettings, streakReminder, reminderHour, reminderMinute } = useApp(
     useShallow((s) => ({
       notifEnabled: s.notifEnabled,
       hour: s.hour,
@@ -99,11 +100,14 @@ export default function Settings() {
       days: s.days,
       categories: s.categories,
       setSettings: s.setSettings,
+      streakReminder: s.streakReminder,
+      reminderHour: s.reminderHour,
+      reminderMinute: s.reminderMinute,
     }))
   );
   const theme = useApp((s) => s.theme);
   const setTheme = useApp((s) => s.setTheme);
-  const [showPicker, setShowPicker] = useState(false);
+  const [picker, setPicker] = useState<"daily" | "reminder" | null>(null);
   const [granted, setGranted] = useNotificationPermission();
   const blocked = notifEnabled && granted === false;
 
@@ -120,6 +124,8 @@ export default function Settings() {
       );
     }
   };
+
+  const adPrivacyRequired = useAds((s) => s.privacyOptionsRequired);
 
   const aboutLinks = [
     Platform.OS === "android" && ANDROID_PACKAGE
@@ -140,7 +146,14 @@ export default function Settings() {
     PRIVACY_URL
       ? { icon: "shield-checkmark-outline" as const, label: "Política de privacidad", onPress: () => openUrl(PRIVACY_URL) }
       : null,
-  ].filter((x) => x !== null);
+      adPrivacyRequired
+      ? {
+          icon: "options-outline" as const,
+          label: "Privacidad de los anuncios",
+          onPress: () => openAdPrivacyOptions().catch(() => showToast("No se pudo abrir el formulario")),
+        }
+      : null,
+].filter((x) => x !== null);
 
   return (
     <Screen title="Ajustes">
@@ -176,11 +189,11 @@ export default function Settings() {
             />
           </View>
           <View style={[styles.row, styles.divider]}>
-            <Text style={styles.label}>Hora</Text>
+            <Text style={styles.label}>Hora de la frase</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Hora de la notificación: ${pad(hour)}:${pad(minute)}. Cambiar`}
-              onPress={() => setShowPicker(true)}
+              onPress={() => setPicker("daily")}
               style={styles.timeBtn}
             >
               <Text style={styles.time}>
@@ -188,16 +201,50 @@ export default function Settings() {
               </Text>
             </Pressable>
           </View>
+          <View style={[styles.row, styles.divider]}>
+            <Text style={[styles.label, { flex: 1 }]}>Recordatorio de racha</Text>
+            <Switch
+              accessibilityLabel="Recordatorio de racha"
+              value={streakReminder}
+              disabled={!notifEnabled}
+              onValueChange={(v) => setSettings({ streakReminder: v })}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              thumbColor={colors.onAccent}
+            />
+          </View>
+          {streakReminder && (
+            <View style={[styles.row, styles.divider]}>
+              <Text style={styles.label}>Hora del recordatorio</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Hora del recordatorio de racha: ${pad(reminderHour)}:${pad(reminderMinute)}. Cambiar`}
+                onPress={() => setPicker("reminder")}
+                style={styles.timeBtn}
+              >
+                <Text style={styles.time}>
+                  {pad(reminderHour)}:{pad(reminderMinute)}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+          <Text style={[styles.help, styles.cardFoot]}>
+            {notifEnabled
+              ? "El recordatorio solo llega si ese día todavía no has abierto la app."
+              : "Activa la frase diaria para recibir notificaciones."}
+          </Text>
         </View>
 
-        {showPicker && (
+        {picker && (
           <DateTimePicker
-            value={new Date(2000, 0, 1, hour, minute)}
+            value={picker === "daily" ? new Date(2000, 0, 1, hour, minute) : new Date(2000, 0, 1, reminderHour, reminderMinute)}
             mode="time"
             is24Hour
             onChange={(e, date) => {
-              setShowPicker(false);
-              if (e.type === "set" && date) setSettings({ hour: date.getHours(), minute: date.getMinutes() });
+              const which = picker;
+              setPicker(null);
+              if (e.type !== "set" || !date) return;
+              if (which === "daily") setSettings({ hour: date.getHours(), minute: date.getMinutes() });
+              else setSettings({ reminderHour: date.getHours(), reminderMinute: date.getMinutes() });
             }}
           />
         )}
@@ -271,6 +318,7 @@ const useStyles = makeStyles((colors) => ({
   section: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.muted, textTransform: "uppercase", letterSpacing: 0.8, marginTop: 12, marginHorizontal: 8 },
   card: { backgroundColor: colors.surface, borderRadius: 20, paddingHorizontal: 16 },
   pad: { paddingVertical: 12, gap: 10 },
+  cardFoot: { paddingBottom: 14 },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   label: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },

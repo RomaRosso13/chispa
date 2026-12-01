@@ -10,11 +10,16 @@ export function useNotificationSync() {
   const minute = useApp((s) => s.minute);
   const days = useApp((s) => s.days);
   const categories = useApp((s) => s.categories);
+  const streakReminder = useApp((s) => s.streakReminder);
+  const reminderHour = useApp((s) => s.reminderHour);
+  const reminderMinute = useApp((s) => s.reminderMinute);
+  // Al registrar la visita de hoy hay que mover el recordatorio de racha a mañana
+  const lastVisit = useApp((s) => s.lastVisit);
 
   // Esperar a que el store lea los datos guardados antes de programar nada
   useEffect(() => {
     if (ready) syncNotifications();
-  }, [ready, enabled, hour, minute, days, categories]);
+  }, [ready, enabled, hour, minute, days, categories, streakReminder, reminderHour, reminderMinute, lastVisit]);
 
   // Al volver a la app se renueva la ventana de 30 días
   useEffect(() => {

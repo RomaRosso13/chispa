@@ -1,56 +1,41 @@
-# Welcome to your Expo app 👋
+# Chispa
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Una frase motivacional cada día. App Android hecha con Expo (SDK 58) y Expo Router.
 
-## Get started
+- Frase del día con fondo ilustrado y notificación diaria.
+- Racha con niveles, premios, calendario y mapa; recordatorio para no perderla.
+- 640 frases en 5 categorías y 96 frases de festividades que salen solas en su fecha.
+- Explorar como colección desbloqueable; favoritos, historial y compartir como imagen o texto.
+- Modo claro y oscuro. Anuncios de AdMob (recompensado y banners).
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Desarrollo
 
 ```bash
-npm run reset-project
+npm install
+npx expo start              # requiere un development build (no Expo Go: hay módulos nativos)
+npm test                    # pruebas (Jest)
+npx tsc --noEmit            # tipos
+npx expo lint               # lint
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Development build: `npx eas-cli@latest build -p android --profile development`.
 
-### Other setup steps
+## Estructura
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- `src/app/` rutas (Expo Router): pestañas Hoy, Explorar, Racha, Favoritos y Ajustes; onboarding e historial.
+- `src/lib/` lógica: frase del día, festividades, racha, notificaciones.
+- `src/store/app.ts` estado persistente (Zustand + AsyncStorage).
+- `src/ads/` anuncios (IDs en `config.ts`).
+- `src/data/` frases (`quotes.json`, `special.json`) y fondos.
+- `tools/generar_fondos.py` generador de los fondos originales.
+- `play-store/` ficha de la tienda y guía de publicación.
+- `../docs/` sitio de GitHub Pages: política de privacidad y `app-ads.txt`.
 
-## Learn more
+## Reglas para agregar contenido
 
-To learn more about developing your project with Expo, look at the following resources:
+Frases y fondos nuevos van **siempre al final** de su archivo. La app guarda un registro de versiones del
+contenido para que las frases y fondos de días pasados no cambien.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Publicar
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Ver [`play-store/PUBLICAR.md`](play-store/PUBLICAR.md).
