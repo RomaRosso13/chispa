@@ -2,12 +2,11 @@ import { Platform } from "react-native";
 import { TestIds } from "react-native-google-mobile-ads";
 
 // IDs de los bloques de anuncios de AdMob (formato ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY).
-// TODO AdMob: pega aquí los IDs reales cuando crees los bloques en admob.google.com.
-// Mientras estén vacíos, la versión de producción NO muestra anuncios (la de desarrollo usa anuncios de prueba).
+// Si alguno se deja vacío, ese formato no se muestra en producción (en desarrollo se usan anuncios de prueba).
 // El ID de la APP (con "~") va en app.json, en el plugin react-native-google-mobile-ads.
 const PRODUCTION_UNITS = {
-  rewarded: "",
-  banner: "",
+  rewarded: "ca-app-pub-3391065959181543/3724990452",
+  banner: "ca-app-pub-3391065959181543/1458306806",
 };
 
 export const adsSupported = Platform.OS === "android" || Platform.OS === "ios";
